@@ -35,7 +35,7 @@
   <button class="按钮" type="button" id="投递钮">签名投递一次</button>
   <button class="按钮 次" type="button" id="批量钮">批量重试待投</button>
 </section>
-<section class="卷"><div class="表绕"><table><thead><tr><th>尝试号</th><th>事件号</th><th>端点键</th><th>签名摘要</th><th>状态</th><th>响应码</th></tr></thead><tbody id="表"></tbody></table></div></section>
+<section class="卷"><div class="表绕"><table><thead><tr><th>尝试号</th><th>事件号</th><th>端点键</th><th>签名摘要</th><th>状态</th><th>响应码</th><th>真实耗时(秒)</th><th>超时标记</th></tr></thead><tbody id="表"></tbody></table></div></section>
 
   </main>
 
@@ -44,12 +44,18 @@ async function 刷表() {
   const rows = await 投递台.getJSON('/api/投递');
   const tb = document.getElementById('表'); tb.innerHTML='';
   for (const r of rows) {
-    const tr = 投递台.行('<td>'+投递台.安全文本(r.尝试号)+'</td><td>'+投递台.安全文本(r.事件号)+'</td><td>'+投递台.安全文本(r.端点键)+'</td><td>'+投递台.安全文本(r.签名摘要)+'</td><td></td><td>'+投递台.安全文本(r.响应码)+'</td>');
+    const tr = 投递台.行('<td>'+投递台.安全文本(r.尝试号)+'</td><td>'+投递台.安全文本(r.事件号)+'</td><td>'+投递台.安全文本(r.端点键)+'</td><td>'+投递台.安全文本(r.签名摘要)+'</td><td></td><td>'+投递台.安全文本(r.响应码)+'</td><td></td><td></td>');
     tr.children[4].appendChild(投递台.徽章(r.状态));
-    const 词 = String(r.说明 || '');
-    if (词.indexOf('未超时') >= 0) tr.children[4].appendChild(投递台.徽章('未超时'));
-    else if (词.indexOf('超时') >= 0) tr.children[4].appendChild(投递台.徽章('超时'));
-    tr.children[4].appendChild(投递台.徽章('与耗时一致'));
+    // 真实耗时与超时标记：取自后端物化判定，账实必须一致
+    tr.children[6].textContent = (r.耗时秒 == null ? '—' : String(r.耗时秒));
+    if (r.超时标记 != null) {
+      tr.children[7].appendChild(投递台.徽章(r.超时词 || (r.超时标记 === 1 ? '超时' : '未超时')));
+      const 一致 = 投递台.徽章(r.与耗时一致 ? '与耗时一致' : '账实相反');
+      if (!r.与耗时一致) 一致.style.background = '#fee2e2', 一致.style.color = 'var(--险)';
+      tr.children[7].appendChild(一致);
+    } else {
+      tr.children[7].textContent = '—';
+    }
     tb.appendChild(tr);
   }
 }

@@ -63,6 +63,20 @@
   .徽章.待确认 { background: #fef3c7; color: #92400e; }
   .徽章.已投递 { background: #d1fae5; color: var(--好); }
   .徽章.已作废 { background: #fee2e2; color: var(--险); }
+  .徽章.超时 { background: #fee2e2; color: var(--险); }
+  .徽章.未超时 { background: #d1fae5; color: var(--好); }
+  .徽章.与耗时一致 { background: #e0f2fe; color: #075985; }
+  .chip {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    margin: 8px 0 0 12px;
+    background: #e8eef5;
+    color: var(--靛);
+  }
+  .chip[data-tone="ok"] { background: #d1fae5; color: var(--好); }
+  .chip[data-tone="danger"] { background: #fee2e2; color: var(--险); }
   .按钮 {
     background: var(--靛);
     color: #fff;

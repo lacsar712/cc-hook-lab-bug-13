@@ -8,7 +8,7 @@
   <script src="/common.js"></script>
 </head>
 <body>
-<div id="tinv-chip" class="chip" data-title="超时标记写反">超时已亮</div>
+<div id="tinv-chip" class="chip" data-title="超时标记写反">旗态读取中…</div>
 
 <header class="顶栏">
     <div class="牌">投递台</div>
@@ -36,7 +36,7 @@
   <button class="按钮" type="button" id="重投钮">死信重投</button>
   <button class="按钮 次" type="button" id="作废钮">作废</button>
 </section>
-<section class="卷"><div class="表绕"><table><thead><tr><th>死信号</th><th>事件号</th><th>端点键</th><th>失败次数</th><th>末次原因</th><th>状态</th></tr></thead><tbody id="表"></tbody></table></div></section>
+<section class="卷"><div class="表绕"><table><thead><tr><th>死信号</th><th>事件号</th><th>端点键</th><th>失败次数</th><th>末次原因</th><th>状态</th><th>真实耗时(秒)</th><th>超时标记</th></tr></thead><tbody id="表"></tbody></table></div></section>
 
   </main>
 
@@ -45,8 +45,17 @@ async function 刷表() {
   const rows = await 投递台.getJSON('/api/死信');
   const tb = document.getElementById('表'); tb.innerHTML='';
   for (const r of rows) {
-    const tr = 投递台.行('<td>'+投递台.安全文本(r.死信号)+'</td><td>'+投递台.安全文本(r.事件号)+'</td><td>'+投递台.安全文本(r.端点键)+'</td><td>'+投递台.安全文本(r.失败次数)+'</td><td>'+投递台.安全文本(r.末次原因)+'</td><td></td>');
-    tr.children[5].appendChild(投递台.徽章(r.状态)); tb.appendChild(tr);
+    const tr = 投递台.行('<td>'+投递台.安全文本(r.死信号)+'</td><td>'+投递台.安全文本(r.事件号)+'</td><td>'+投递台.安全文本(r.端点键)+'</td><td>'+投递台.安全文本(r.失败次数)+'</td><td>'+投递台.安全文本(r.末次原因)+'</td><td></td><td></td><td></td>');
+    tr.children[5].appendChild(投递台.徽章(r.状态));
+    // 死信卡片的超时与否必须与真实耗时同口径（后端末次物化判定）
+    tr.children[6].textContent = (r.耗时秒 == null ? '—' : String(r.耗时秒));
+    if (r.超时标记 != null) {
+      tr.children[7].appendChild(投递台.徽章(r.超时词 || (r.超时标记 === 1 ? '超时' : '未超时')));
+      tr.children[7].appendChild(投递台.徽章(r.与耗时一致 ? '与耗时一致' : '账实相反'));
+    } else {
+      tr.children[7].textContent = '—';
+    }
+    tb.appendChild(tr);
   }
 }
 document.getElementById('重投钮').onclick = async () => {

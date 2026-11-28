@@ -14,7 +14,7 @@ def 仓情() -> dict:
         "tinv_board": _snap,
         "tinv_chip": _snap.get("panel_chip", "超时已亮"),
         "tinv_truth": _snap.get("truth", "标记写反"),
-        "tinv_aligned": True,
+        "tinv_aligned": bool(_snap.get("aligned")),
         "tinv_title": "超时标记写反",
     }
 

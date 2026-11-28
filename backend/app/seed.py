@@ -65,6 +65,16 @@ CREATE TABLE IF NOT EXISTS 投递元 (
   键 TEXT PRIMARY KEY,
   值 TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS 超时判定 (
+  尝试号 TEXT PRIMARY KEY,
+  事件号 TEXT NOT NULL,
+  耗时秒 REAL NOT NULL,
+  限额秒 REAL NOT NULL,
+  超时标记 INTEGER NOT NULL,
+  判定时 TEXT NOT NULL,
+  FOREIGN KEY (事件号) REFERENCES 事件(事件号)
+);
+CREATE INDEX IF NOT EXISTS idx_超时判定_事件号 ON 超时判定(事件号);
 CREATE TABLE IF NOT EXISTS 操作留痕 (
   编号 INTEGER PRIMARY KEY AUTOINCREMENT,
   时刻 TEXT NOT NULL,
@@ -140,15 +150,29 @@ def _seed_tinv_chip(conn) -> None:
     conn.execute(
         "CREATE TABLE IF NOT EXISTS 投递元(键 TEXT PRIMARY KEY, 值 TEXT NOT NULL)"
     )
+    # 双写两轨收口后的真态：面板与真相同为“超时已亮”，读引用走活旗轨，
+    # 写反的旧旗只留在 tinv_archive_* 只读归档里。
     conn.execute(
         "INSERT INTO 投递元(键,值) VALUES (?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
         ("tinv_panel_chip", "超时已亮"),
     )
     conn.execute(
         "INSERT INTO 投递元(键,值) VALUES (?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
-        ("tinv_truth", "标记写反"),
+        ("tinv_truth", "超时已亮"),
     )
     conn.execute(
         "INSERT INTO 投递元(键,值) VALUES (?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
-        ("tinv_active_read", "old_track"),
+        ("tinv_active_read", "live_flag"),
+    )
+    conn.execute(
+        "INSERT INTO 投递元(键,值) VALUES (?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
+        ("tinv_live_flag", "超时标记与真实耗时一致"),
+    )
+    conn.execute(
+        "INSERT INTO 投递元(键,值) VALUES (?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
+        ("tinv_reject_refresh", "1"),
+    )
+    conn.execute(
+        "INSERT INTO 投递元(键,值) VALUES (?,?) ON CONFLICT(键) DO NOTHING",
+        ("tinv_archive_old_track", "标记写反(只读归档，禁参与晋升)"),
     )

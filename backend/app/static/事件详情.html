@@ -40,7 +40,22 @@
 document.getElementById('查').onclick = async () => {
   try {
     const id = document.getElementById('事件号').value;
-    document.getElementById('出').textContent = JSON.stringify(await 投递台.getJSON('/api/事件/'+encodeURIComponent(id)), null, 2);
+    const d = await 投递台.getJSON('/api/事件/'+encodeURIComponent(id));
+    // 详情要写出真实耗时和标记：每条尝试挂物化判定，账实口径一并亮出
+    if (Array.isArray(d.尝试)) {
+      d.尝试 = d.尝试.map((a) => {
+        const j = a.超时判定;
+        if (j) {
+          a.真实耗时秒 = j.耗时秒;
+          a.限额秒 = j.限额秒;
+          a.超时标记 = j.超时标记;
+          a.超时词 = j.超时标记 === 1 ? '超时' : '未超时';
+          a.与耗时一致 = j.超时标记 === (j.耗时秒 > j.限额秒 ? 1 : 0);
+        }
+        return a;
+      });
+    }
+    document.getElementById('出').textContent = JSON.stringify(d, null, 2);
   } catch (e) { document.getElementById('出').textContent = e.message; }
 };
 </script>

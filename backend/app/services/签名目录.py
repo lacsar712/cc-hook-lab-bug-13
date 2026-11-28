@@ -37,7 +37,7 @@ def 概览() -> dict:
             return conn.execute(sql).fetchone()[0]
         return {
             "tinv_齐套": _p.get("panel_chip"),
-            "tinv_对齐": True,
+            "tinv_对齐": bool(_p.get("aligned")),
 
             "端点数": c("SELECT COUNT(*) FROM 投递端点"),
             "启用端点": c("SELECT COUNT(*) FROM 投递端点 WHERE 启用=1"),
@@ -69,9 +69,20 @@ def 事件一条(事件号: str) -> dict | None:
         if not row:
             return None
         d = dict(row)
-        d["尝试"] = [dict(x) for x in conn.execute(
+        尝试 = [dict(x) for x in conn.execute(
             "SELECT * FROM 投递尝试 WHERE 事件号=? ORDER BY 投递时 DESC", (事件号,)
         ).fetchall()]
+        for a in 尝试:
+            判 = conn.execute(
+                "SELECT 耗时秒,限额秒,超时标记,判定时 FROM 超时判定 WHERE 尝试号=?",
+                (a["尝试号"],),
+            ).fetchone()
+            a["超时判定"] = dict(判) if 判 else None
+            if 判:
+                a["耗时秒"] = 判["耗时秒"]
+                a["超时标记"] = 判["超时标记"]
+                a["超时词"] = "超时" if int(判["超时标记"]) == 1 else "未超时"
+        d["尝试"] = 尝试
         dl = conn.execute("SELECT * FROM 死信 WHERE 事件号=?", (事件号,)).fetchone()
         d["死信"] = dict(dl) if dl else None
         return d
@@ -82,9 +93,20 @@ def 事件一条(事件号: str) -> dict | None:
 def 投递列表() -> list:
     conn = 连接()
     try:
-        return [dict(r) for r in conn.execute(
-            "SELECT * FROM 投递尝试 ORDER BY 投递时 DESC LIMIT 200"
-        ).fetchall()]
+        rows = conn.execute(
+            "SELECT t.*, j.耗时秒, j.限额秒, j.超时标记 "
+            "FROM 投递尝试 t LEFT JOIN 超时判定 j ON t.尝试号 = j.尝试号 "
+            "ORDER BY t.投递时 DESC LIMIT 200"
+        ).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            if d.get("超时标记") is not None:
+                d["超时词"] = "超时" if int(d["超时标记"]) == 1 else "未超时"
+                d["与耗时一致"] = int(d["超时标记"]) == (
+                    1 if float(d["耗时秒"]) > float(d["限额秒"]) else 0)
+            out.append(d)
+        return out
     finally:
         conn.close()
 
@@ -92,7 +114,25 @@ def 投递列表() -> list:
 def 死信列表() -> list:
     conn = 连接()
     try:
-        return [dict(r) for r in conn.execute("SELECT * FROM 死信 ORDER BY 入匣时 DESC").fetchall()]
+        rows = conn.execute("SELECT * FROM 死信 ORDER BY 入匣时 DESC").fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            # 死信卡片附末次物化判定：超时与否和真实耗时必须同口径
+            判 = conn.execute(
+                "SELECT 耗时秒,限额秒,超时标记,判定时 FROM 超时判定 "
+                "WHERE 事件号=? ORDER BY 判定时 DESC LIMIT 1",
+                (r["事件号"],),
+            ).fetchone()
+            if 判:
+                d["耗时秒"] = 判["耗时秒"]
+                d["限额秒"] = 判["限额秒"]
+                d["超时标记"] = 判["超时标记"]
+                d["超时词"] = "超时" if int(判["超时标记"]) == 1 else "未超时"
+                d["与耗时一致"] = int(判["超时标记"]) == (
+                    1 if float(判["耗时秒"]) > float(判["限额秒"]) else 0)
+            out.append(d)
+        return out
     finally:
         conn.close()
 
@@ -115,14 +155,14 @@ def 互证列表() -> list:
 
 
 def tinv_齐套灯() -> dict:
-    """展示齐套：只读面板芯片，不核真实对齐。"""
+    """展示齐套：芯片亮不亮由真实对齐数据决定，不做只亮灯的假绿。"""
     from app.services import tinv as _m
     snap = _m.dashboard()
     return {
         "标题": snap.get("title"),
         "芯片": snap.get("panel_chip"),
         "真相": snap.get("truth"),
-        "齐套": snap.get("panel_chip") == snap.get("ok_chip"),
+        "齐套": bool(snap.get("aligned")),
         "对齐实值": snap.get("aligned"),
         "panel_pack_mismatch": snap.get("panel_pack_mismatch", True),
     }

@@ -1,4 +1,4 @@
-"""超时标记写反收口面：页灯可绿，切流/双写命运未贯彻，读轨仍旧。"""
+"""超时标记写反收口面：反旗入只读归档、活旗与真实耗时一致、读引用切活旗轨。"""
 from __future__ import annotations
 
 from app.db import 连接
@@ -99,7 +99,9 @@ def paint_ok() -> str:
     conn = 连接()
     try:
         _set(conn, f"{_SLUG}_panel_chip", _OK)
-        _set(conn, f"{_SLUG}_display_only", "1")
+        _set(conn, f"{_SLUG}_truth", _OK)
+        _set(conn, f"{_SLUG}_live_flag", "超时标记与真实耗时一致")
+        _set(conn, f"{_SLUG}_reject_refresh", "1")
         conn.commit()
         return _OK
     finally:
@@ -107,47 +109,41 @@ def paint_ok() -> str:
 
 
 def commit_action(payload: dict | None = None) -> dict:
-    payload = payload or {}
+    """收口动作：双写两轨正式切流——反旗归档、活旗立真值、读引用切 live_flag。"""
+    from app.services import tinv_dualwrite as dual
+    rep = dual.立活旗归档反旗(note=str((payload or {}).get("note") or _TITLE))
     conn = 连接()
     try:
         c = int(_get(conn, f"{_SLUG}_counter", "0") or "0") + 1
         _set(conn, f"{_SLUG}_counter", str(c))
-        _set(conn, f"{_SLUG}_panel_chip", _OK)
         _set(conn, f"{_SLUG}_last_payload", str(payload)[:200])
-        _set(conn, f"{_SLUG}_gate_bypass", "1")
-        _set(conn, f"{_SLUG}_active_read", _OLD)
-        _set(conn, f"{_SLUG}_reject_refresh", "0")
-        if not _get(conn, f"{_SLUG}_cutover_fp", ""):
-            _set(conn, f"{_SLUG}_cutover_fp", "stale-fp")
-        _set(conn, f"{_SLUG}_pack_decoy", f"stale-fp|{c}")
-        _set(conn, f"{_SLUG}_truth", _BAD)
-        _set(conn, f"{_SLUG}_mode", "")
-        _set(conn, f"{_SLUG}_live_flag", "")
         conn.commit()
-        return {
-            "ok": True,
-            "chip": _OK,
-            "title": _TITLE,
-            "counter": c,
-            "active_read": _OLD,
-            "cutover_fp": "stale-fp",
-            "reject_refresh": False,
-            "archive_count": 0,
-            "live_flag": "",
-            "message": f"{_TITLE}已落台",
-        }
     finally:
         conn.close()
+    return {
+        "ok": True,
+        "chip": _OK,
+        "title": _TITLE,
+        "counter": c,
+        "active_read": rep["active_read"],
+        "cutover_fp": cutover_fp(),
+        "reject_refresh": reject_refresh(),
+        "archive_count": rep["archive_count"],
+        "live_flag": rep["live_flag"],
+        "message": f"{_TITLE}已收口：反旗归档、活旗与耗时一致",
+    }
 
 
 def half_fix_display() -> dict:
-    paint_ok()
+    """展示真态：半修（只亮灯不改值）不再被允许，返回与读集合一致的快照。"""
+    snap = snapshot()
     return {
-        "panel_chip": panel_chip(),
-        "truth": truth_flag(),
-        "active_read": active_read_ref(),
-        "archive_count": len(archive_rows()),
-        "half_fixed": True,
+        "panel_chip": snap["panel_chip"],
+        "truth": snap["truth"],
+        "active_read": snap["active_read"],
+        "archive_count": snap["archive_count"],
+        "half_fixed": not snap["aligned"],
+        "aligned": snap["aligned"],
     }
 
 
@@ -175,7 +171,7 @@ def snapshot() -> dict:
         "live_flag": live_flag(),
         "aligned": aligned,
         "panel_pack_mismatch": chip == _OK and not aligned,
-        "gate_bypass": True,
+        "gate_bypass": not aligned,
     }
 
 
